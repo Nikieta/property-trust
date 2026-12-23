@@ -24,6 +24,27 @@ Run the tests with `./run.sh test`.
 6. **Export CSV** gives you the ready records only.
 7. Open an import and press **Roll back** to take it out.
 
+## Put it online
+
+`render.yaml` sets the app up on [Render](https://render.com) with a permanent disk for the database. In December 2026 that cost about $7.25 a month: $7 for the smallest paid plan and $0.25 for a 1 GB disk. Render's free plan can't have a disk, so it would lose the data.
+
+1. Push this folder to a GitHub repo.
+2. In Render, choose **New > Blueprint**, connect the repo and apply it.
+3. When the deploy finishes, open the URL Render gives you and upload a file.
+4. To check that data is kept, choose **Manual Deploy**, wait for it to finish, and confirm your import is still there.
+
+Each push to the main branch redeploys the app. It is offline for a few seconds while that happens.
+
+**Before you share the link:** there is no login, so anyone with the URL can upload, decide, roll back and export. Use made-up data only.
+
+**Backups:** Render advises against restoring its disk snapshots for databases. To make a safe copy, open the service's **Shell** in Render and run this with a new file name each time:
+
+```
+python -c "import sqlite3; sqlite3.connect('/var/data/property-trust.db').execute(\"VACUUM INTO '/var/data/backup-1.db'\")"
+```
+
+The copy is on the same disk, so download it as well.
+
 ## How it works
 
 ```

@@ -56,6 +56,19 @@ def test_every_action_needs_a_name(path):
     assert reply.status_code == 409 and "Enter your name" in reply.text
 
 
+@pytest.mark.parametrize("referer, back", [
+    ("https://testserver/review?kind=gaps", "/review?kind=gaps"),   # https outside, http inside
+    ("https://evil.example/review", "/"), ("https://testserver//evil.example", "/"), ("", "/"),
+])
+def test_saving_a_name_returns_to_our_own_page_only(web, referer, back):
+    reply = web.post("/person", data={"person": "Ana"}, headers={"referer": referer}, follow_redirects=False)
+    assert reply.headers["location"] == back
+
+
+def test_health(web):
+    assert web.get("/health").json() == {"status": "ok"}
+
+
 def test_preview_then_publish_then_export(web):
     page = upload(web, make_csv({}), publish=False)
     assert "This is a preview" in page.text and exported(web) == []

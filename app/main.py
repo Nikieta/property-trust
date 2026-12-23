@@ -4,7 +4,7 @@ import hashlib
 import os
 from datetime import date
 from pathlib import Path
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urlsplit
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -89,6 +89,13 @@ def create_app(db_path: Path, rules_path: Path) -> FastAPI:
         def __exit__(self, *_):
             self.conn.close()
 
+    @app.get("/health")
+    def health():
+        """The host calls this to check that the app is up and can read its database."""
+        with Database() as conn:
+            conn.execute("SELECT COUNT(*) FROM batches").fetchone()
+        return {"status": "ok"}
+
     # ---- Imports ----
 
     @app.get("/", response_class=HTMLResponse)
@@ -102,8 +109,12 @@ def create_app(db_path: Path, rules_path: Path) -> FastAPI:
     @app.post("/person")
     def set_person(request: Request, person: str = Form("")):
         # Only ever go back to one of our own pages.
-        path = request.headers.get("referer", "").removeprefix(str(request.base_url).rstrip("/"))
-        response = RedirectResponse(path if path.startswith("/") and not path.startswith("//") else "/", 303)
+        # Compare hosts only: behind a host's HTTPS the app itself sees plain http.
+        came_from = urlsplit(request.headers.get("referer", ""))
+        back = "/"
+        if came_from.netloc == request.headers.get("host") and not came_from.path.startswith("//"):
+            back = (came_from.path or "/") + (f"?{came_from.query}" if came_from.query else "")
+        response = RedirectResponse(back, 303)
         response.set_cookie("person", quote(" ".join(person.split())[:60]), max_age=31_536_000, httponly=True, samesite="lax")
         return response
 

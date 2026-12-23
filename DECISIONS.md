@@ -54,7 +54,7 @@ A source only wins if its value is usable. A blank never beats a real value.
 
 ## Known limits
 
-- **Not hosted yet.** SQLite is one file, so a host needs a permanent disk or the data will be lost on redeploy.
+- **One server only.** The database is a single SQLite file on Render's permanent disk. That is cheap and easy to explain, but the app can't run on several servers, and it is offline for a few seconds on each deploy. Postgres would be the next step.
 - **No passwords.** Names are typed in and not verified. Add a login before putting real data online.
 - Files are limited to 5 MB. Records are rebuilt on every page view, which is fine for thousands of rows but not for hundreds of thousands.
 - An address cell containing the whole address, with city and ZIP, isn't split up.
