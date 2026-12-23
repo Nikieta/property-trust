@@ -1,5 +1,7 @@
 import csv
 import io
+import os
+import uuid
 from datetime import date
 from pathlib import Path
 
@@ -7,6 +9,7 @@ import pytest
 
 from app.cleaning import clean_file
 from app.csv_reader import read_csv
+from app.db import Postgres
 from app.rules import load_rules
 
 ROOT = Path(__file__).parent.parent
@@ -28,6 +31,22 @@ def rules():
 @pytest.fixture
 def messy_csv():
     return (ROOT / "data/messy-properties.csv").read_bytes()
+
+
+@pytest.fixture
+def database(tmp_path):
+    """An empty database: a SQLite file, or Postgres if TEST_DATABASE_URL is set.
+
+    On Postgres each test gets its own new schema, so existing data is never touched.
+    """
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        return tmp_path / "test.db"
+    schema = f"test_{uuid.uuid4().hex}"
+    conn = Postgres(url)
+    conn.execute(f"CREATE SCHEMA {schema}")
+    conn.close()
+    return f"{url}?options=-csearch_path%3D{schema}"
 
 
 def make_csv(*rows: dict) -> bytes:

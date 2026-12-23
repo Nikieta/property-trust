@@ -57,9 +57,9 @@
   <thead><tr><th>Where</th><th>Row</th><th>Why</th></tr></thead>
   <tbody>{% for line, text, reason in rejected %}<tr><td>{{ line }}</td><td>{{ text }}</td><td>{{ reason }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
 {% if open %}<details class="panel"><summary>Needs a decision ({{ open | length }} homes)</summary><ul>{% for record in open %}<li>{{ record.title }}: {% for issue in record.issues %}{{ issue.message }} {% endfor %}{% for match in record.near %}{{ match.reason }} {% endfor %}</li>{% endfor %}</ul></details>{% endif %}
-{% if changes %}<details class="panel"><summary>Every value changed while cleaning ({{ changes | length }})</summary><div class="scroll"><table>
+{% if changes %}<details class="panel"><summary>Every value changed while cleaning ({{ changes | length }})</summary>{% if changes | length > max_changes %}<p>Showing the first {{ max_changes }}. Each record page has its full history.</p>{% endif %}<div class="scroll"><table>
   <thead><tr><th>Line</th><th>Field</th><th>Arrived as</th><th>Now</th><th>Rule</th><th>Why</th></tr></thead>
-  <tbody>{% for c in changes %}<tr><td>{{ c.line }}</td><td>{{ label(c.field) }}</td><td><code>{{ c.old or "blank" }}</code></td><td>{{ c.new or "blank" }}</td><td><code>{{ c.rule }}</code></td><td>{{ c.reason }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
+  <tbody>{% for c in changes[:max_changes] %}<tr><td>{{ c.line }}</td><td>{{ label(c.field) }}</td><td><code>{{ c.old or "blank" }}</code></td><td>{{ c.new or "blank" }}</td><td><code>{{ c.rule }}</code></td><td>{{ c.reason }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
 <details class="panel"><summary>Columns and import log</summary>
   <p>{% for field, header in batch.columns.items() %}<code>{{ header }}</code> → {{ label(field) }}{{ ", " if not loop.last }}{% endfor %}</p>
   {% if batch.ignored %}<p>Not used, but kept in the raw rows: {{ batch.ignored | join(", ") }}</p>{% endif %}

@@ -1,89 +1,18 @@
-"""SQLite storage.
+"""Everything the app saves and loads.
 
 Raw rows, changes and decisions can only be added, never edited or deleted. The
 database itself enforces that with triggers. Final records are rebuilt from them.
 """
 
 import json
-import sqlite3
-from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import date, datetime, timezone
-from pathlib import Path
 
 from .cleaning import CleanRow, clean_file
 from .csv_reader import read_csv
+from .db import transaction
 from .merging import Result, build
 from .summary import rejected_percent, summarize
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS batches (
-    id INTEGER PRIMARY KEY,
-    filename TEXT NOT NULL,
-    content_hash TEXT NOT NULL,
-    status TEXT NOT NULL CHECK (status IN ('staged', 'held', 'published', 'rolled_back', 'discarded')),
-    hold_reason TEXT,
-    missing_columns TEXT NOT NULL,   -- JSON list. If not empty, the batch can never be published.
-    columns TEXT NOT NULL,           -- JSON: our field name -> the file's header
-    ignored TEXT NOT NULL,           -- JSON list of unused headers
-    sequence INTEGER,                -- publishing order; a higher number is newer
-    summary TEXT                     -- JSON, frozen when published
-);
--- The same contents can't be active twice, even if two people upload at once.
-CREATE UNIQUE INDEX IF NOT EXISTS one_active_copy ON batches (content_hash)
-    WHERE status IN ('staged', 'held', 'published');
-
-CREATE TABLE IF NOT EXISTS raw_rows (
-    id INTEGER PRIMARY KEY,
-    batch_id INTEGER NOT NULL REFERENCES batches (id),
-    line INTEGER NOT NULL,
-    data TEXT NOT NULL               -- JSON: header -> the exact text that arrived
-);
-CREATE TABLE IF NOT EXISTS clean_rows (
-    raw_row_id INTEGER PRIMARY KEY REFERENCES raw_rows (id),
-    batch_id INTEGER NOT NULL REFERENCES batches (id),
-    data TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS clean_rows_batch ON clean_rows (batch_id);
-CREATE INDEX IF NOT EXISTS raw_rows_batch ON raw_rows (batch_id);
-
-CREATE TABLE IF NOT EXISTS batch_events (
-    id INTEGER PRIMARY KEY, batch_id INTEGER NOT NULL REFERENCES batches (id),
-    at TEXT NOT NULL, person TEXT NOT NULL, action TEXT NOT NULL, note TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS decisions (
-    id INTEGER PRIMARY KEY,
-    at TEXT NOT NULL,
-    person TEXT NOT NULL,
-    action TEXT NOT NULL CHECK (action IN ('set', 'reject', 'same', 'different', 'undo')),
-    keys TEXT NOT NULL,              -- JSON list of home keys, so decisions survive rollback and re-import
-    other_keys TEXT NOT NULL,        -- JSON list, for 'same' and 'different'
-    field TEXT,
-    value TEXT,                      -- JSON
-    evidence TEXT NOT NULL,          -- JSON list of the values the person could see
-    note TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS changes (
-    id INTEGER PRIMARY KEY,
-    at TEXT NOT NULL,
-    person TEXT NOT NULL,            -- who, or 'Automatic rule'
-    raw_row_id INTEGER REFERENCES raw_rows (id),
-    record_id INTEGER,
-    field TEXT NOT NULL,
-    old_value TEXT NOT NULL,
-    new_value TEXT NOT NULL,
-    rule TEXT NOT NULL,
-    reason TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS changes_row ON changes (raw_row_id);
-CREATE INDEX IF NOT EXISTS changes_record ON changes (record_id);
-
--- Gives each home a number that never changes.
-CREATE TABLE IF NOT EXISTS home_ids (id INTEGER PRIMARY KEY, home_key TEXT NOT NULL UNIQUE);
--- The last known final values, so we can log exactly what a new import or decision changed.
-CREATE TABLE IF NOT EXISTS snapshots (record_id INTEGER PRIMARY KEY, data TEXT NOT NULL);
-"""
-APPEND_ONLY = ("raw_rows", "changes", "decisions", "batch_events")
 AUTOMATIC = "Automatic rule"
 
 
@@ -95,35 +24,6 @@ class DuplicateFile(StoreError):
     def __init__(self, batch_id: int, status: str):
         super().__init__(f"This file was already uploaded as import {batch_id} ({status}). Nothing was added.")
         self.batch_id = batch_id
-
-
-def connect(path: Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(path, timeout=10, isolation_level=None, check_same_thread=False)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    return conn
-
-
-def create_tables(conn: sqlite3.Connection) -> None:
-    conn.executescript(SCHEMA)
-    for table in APPEND_ONLY:
-        for verb in ("UPDATE", "DELETE"):
-            conn.execute(
-                f"CREATE TRIGGER IF NOT EXISTS {table}_no_{verb.lower()} BEFORE {verb} ON {table} "
-                f"BEGIN SELECT RAISE(ABORT, '{table} can only be added to'); END"
-            )
-
-
-@contextmanager
-def transaction(conn: sqlite3.Connection) -> Iterator[None]:
-    """All or nothing: if anything fails, the database is left as it was."""
-    conn.execute("BEGIN IMMEDIATE")
-    try:
-        yield
-        conn.execute("COMMIT")
-    except BaseException:
-        conn.execute("ROLLBACK")
-        raise
 
 
 def now() -> str:
@@ -184,6 +84,12 @@ def raw_rows(conn, ids: list[int]) -> list[dict]:
     return [{**dict(row), "data": json.loads(row["data"])} for row in found]
 
 
+def line_numbers(conn, batch_id: int) -> dict[int, dict]:
+    """Raw row id -> its line in the file and its raw text."""
+    found = conn.execute("SELECT id, line, data FROM raw_rows WHERE batch_id = ?", (batch_id,))
+    return {row["id"]: {"line": row["line"], "data": json.loads(row["data"])} for row in found}
+
+
 def record_ids(conn, result: Result) -> dict[int, int]:
     """Python id() of each record -> its permanent number (the oldest of its homes' numbers)."""
     numbers = {row["home_key"]: row["id"] for row in conn.execute("SELECT * FROM home_ids")}
@@ -232,13 +138,12 @@ def stage(conn, filename: str, content: bytes, person: str, rules: dict, today: 
         if existing:
             raise DuplicateFile(existing["id"], existing["status"])
         batch_id = conn.execute(
-            "INSERT INTO batches (filename, content_hash, status, missing_columns, columns, ignored) VALUES (?, ?, 'staged', ?, ?, ?)",
-            (filename, file.content_hash, *map(json.dumps, (file.missing, file.columns, file.ignored)))).lastrowid
-        raw_ids = [
-            conn.execute("INSERT INTO raw_rows (batch_id, line, data) VALUES (?, ?, ?)",
-                         (batch_id, row["line"], json.dumps(row["values"]))).lastrowid
-            for row in file.rows
-        ]
+            "INSERT INTO batches (filename, content_hash, status, missing_columns, columns, ignored) VALUES (?, ?, 'staged', ?, ?, ?) RETURNING id",
+            (filename, file.content_hash, *map(json.dumps, (file.missing, file.columns, file.ignored)))).fetchall()[0]["id"]
+        first_id = _next_id(conn, "raw_rows")
+        raw_ids = [first_id + i for i in range(len(file.rows))]
+        conn.executemany("INSERT INTO raw_rows (id, batch_id, line, data) VALUES (?, ?, ?, ?)", [
+            (raw_id, batch_id, row["line"], json.dumps(row["values"])) for raw_id, row in zip(raw_ids, file.rows)])
         _log_event(conn, batch_id, person, "uploaded")
         if file.missing:
             reason = f"Missing required columns: {', '.join(file.missing)}."
@@ -310,7 +215,12 @@ def _require(conn, batch_id: int, *statuses: str) -> dict:
 
 
 def _next_sequence(conn) -> int:
-    return conn.execute("SELECT COALESCE(MAX(sequence), 0) + 1 FROM batches").fetchone()[0]
+    return conn.execute("SELECT COALESCE(MAX(sequence), 0) + 1 AS n FROM batches").fetchone()["n"]
+
+
+def _next_id(conn, table: str) -> int:
+    """Safe because only one writer runs at a time. Lets us save many rows in one trip."""
+    return conn.execute(f"SELECT COALESCE(MAX(id), 0) + 1 AS n FROM {table}").fetchone()["n"]
 
 
 def _too_many_rejected(conn, batch_id: int, rules: dict) -> str | None:
@@ -326,10 +236,14 @@ def _log_event(conn, batch_id: int, person: str, action: str, note: str = "") ->
                  (batch_id, now(), person, action, note))
 
 
-def _log_change(conn, at, person, field, old, new, rule, reason, raw_row_id=None, record_id=None) -> None:
-    conn.execute(
-        "INSERT INTO changes (at, person, raw_row_id, record_id, field, old_value, new_value, rule, reason) VALUES (?,?,?,?,?,?,?,?,?)",
-        (at, person, raw_row_id, record_id, field, _text(old), _text(new), rule, reason))
+def _change(at, person, field, old, new, rule, reason, raw_row_id=None, record_id=None) -> tuple:
+    return at, person, raw_row_id, record_id, field, _text(old), _text(new), rule, reason
+
+
+def _save_changes(conn, changes: list[tuple]) -> None:
+    conn.executemany(
+        "INSERT INTO changes (at, person, raw_row_id, record_id, field, old_value, new_value, rule, reason) "
+        "VALUES (?,?,?,?,?,?,?,?,?)", changes)
 
 
 def _text(value) -> str:
@@ -337,24 +251,27 @@ def _text(value) -> str:
 
 
 def _save_clean_rows(conn, batch_id: int, raw_ids: list[int], rows: list[CleanRow]) -> None:
-    at = now()
+    at, changes = now(), []
     for raw_id, row in zip(raw_ids, rows, strict=True):
-        conn.execute("INSERT INTO clean_rows VALUES (?, ?, ?)", (raw_id, batch_id, json.dumps(row.to_dict())))
-        for change in row.changes:
-            _log_change(conn, at, AUTOMATIC, change["field"], change["old"], change["new"], change["rule"],
-                        change["reason"], raw_row_id=raw_id)
+        changes += [_change(at, AUTOMATIC, c["field"], c["old"], c["new"], c["rule"], c["reason"], raw_row_id=raw_id)
+                    for c in row.changes]
         if row.reject_reason:
-            _log_change(conn, at, AUTOMATIC, "row", "arrived", "rejected", "row.rejected", row.reject_reason, raw_row_id=raw_id)
+            changes.append(_change(at, AUTOMATIC, "row", "arrived", "rejected", "row.rejected", row.reject_reason, raw_row_id=raw_id))
+    conn.executemany("INSERT INTO clean_rows (raw_row_id, batch_id, data) VALUES (?, ?, ?)", [
+        (raw_id, batch_id, json.dumps(row.to_dict())) for raw_id, row in zip(raw_ids, rows)])
+    _save_changes(conn, changes)
 
 
 def _refresh(conn, rules: dict, cause: str, person: str = AUTOMATIC) -> None:
     """Rebuild the final records and log every difference from the last snapshot."""
     result = current_result(conn, rules)
-    conn.executemany("INSERT OR IGNORE INTO home_ids (home_key) VALUES (?)",
-                     [(row.key,) for record in result.records for row in record.rows])
+    known = {row["home_key"] for row in conn.execute("SELECT home_key FROM home_ids")}
+    new_keys = dict.fromkeys(row.key for record in result.records for row in record.rows if row.key not in known)
+    conn.executemany("INSERT INTO home_ids (id, home_key) VALUES (?, ?)",
+                     list(enumerate(new_keys, start=_next_id(conn, "home_ids"))))
     numbers = record_ids(conn, result)
     old = {row["record_id"]: json.loads(row["data"]) for row in conn.execute("SELECT * FROM snapshots")}
-    at = now()
+    at, changes, snapshots = now(), [], []
 
     for record in result.records:
         number = numbers[id(record)]
@@ -367,7 +284,7 @@ def _refresh(conn, rules: dict, cause: str, person: str = AUTOMATIC) -> None:
             continue
 
         def log(field, old_value, new_value, rule, reason, who=AUTOMATIC, raw_row_id=None):
-            _log_change(conn, at, who, field, old_value, new_value, rule, reason, raw_row_id, number)
+            changes.append(_change(at, who, field, old_value, new_value, rule, reason, raw_row_id, number))
 
         if before is None:
             log("record", "", record.title, "record.created", cause)
@@ -388,12 +305,15 @@ def _refresh(conn, rules: dict, cause: str, person: str = AUTOMATIC) -> None:
         if before is None or before["status"] != record.status:
             log("status", before["status"] if before else "", record.status, f"status.{record.status}",
                 _why(record), person if before else AUTOMATIC)
-        conn.execute("INSERT OR REPLACE INTO snapshots VALUES (?, ?)", (number, json.dumps(after)))
+        snapshots.append((number, json.dumps(after)))
 
     for number, before in old.items():
-        _log_change(conn, at, person, "record", before["title"], "", "record.removed",
-                    f"{cause} Its rows are gone or belong to another record now.", record_id=number)
-        conn.execute("DELETE FROM snapshots WHERE record_id = ?", (number,))
+        changes.append(_change(at, person, "record", before["title"], "", "record.removed",
+                               f"{cause} Its rows are gone or belong to another record now.", record_id=number))
+    _save_changes(conn, changes)
+    conn.executemany("DELETE FROM snapshots WHERE record_id = ?", [(number,) for number in old])
+    conn.executemany("INSERT INTO snapshots (record_id, data) VALUES (?, ?) "
+                     "ON CONFLICT (record_id) DO UPDATE SET data = excluded.data", snapshots)
 
 
 def _why(record) -> str:

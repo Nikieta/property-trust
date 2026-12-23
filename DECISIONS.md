@@ -54,9 +54,9 @@ A source only wins if its value is usable. A blank never beats a real value.
 
 ## Known limits
 
-- **One server only.** The database is a single SQLite file on Render's permanent disk. That is cheap and easy to explain, but the app can't run on several servers, and it is offline for a few seconds on each deploy. Postgres would be the next step.
-- **No passwords.** Names are typed in and not verified. Add a login before putting real data online.
-- Files are limited to 5 MB. Records are rebuilt on every page view, which is fine for thousands of rows but not for hundreds of thousands.
+- **Two databases.** SQLite on your own computer keeps setup to one command. The hosted site uses Postgres because Vercel, chosen for its free plan, doesn't keep files. All tests pass on both, and the differences are kept in one file, `app/db.py`.
+- **No passwords.** Names are typed in and not verified. Anyone with the link can change the data, so add a login before putting real data online.
+- Files are limited to 4 MB, because Vercel refuses larger uploads. Records are rebuilt on every page view, which is fine for thousands of rows but not for hundreds of thousands.
 - An address cell containing the whole address, with city and ZIP, isn't split up.
 - Typos in the house number aren't caught, because neighbours look the same.
 - ZIPs are checked against the state, not the city or street.

@@ -24,26 +24,20 @@ Run the tests with `./run.sh test`.
 6. **Export CSV** gives you the ready records only.
 7. Open an import and press **Roll back** to take it out.
 
-## Put it online
+## Put it online for free
 
-`render.yaml` sets the app up on [Render](https://render.com) with a permanent disk for the database. In December 2026 that cost about $7.25 a month: $7 for the smallest paid plan and $0.25 for a 1 GB disk. Render's free plan can't have a disk, so it would lose the data.
+The site runs on [Vercel](https://vercel.com)'s free Hobby plan. Vercel doesn't keep files, so the data lives in a free [Neon](https://neon.com) Postgres database that you add from inside Vercel.
 
-1. Push this folder to a GitHub repo.
-2. In Render, choose **New > Blueprint**, connect the repo and apply it.
-3. When the deploy finishes, open the URL Render gives you and upload a file.
-4. To check that data is kept, choose **Manual Deploy**, wait for it to finish, and confirm your import is still there.
+1. Sign in to Vercel with GitHub and choose the **Hobby** plan.
+2. [Import this repo](https://vercel.com/new/import?s=https://github.com/Nikieta/property-trust), keep the suggested settings and press **Deploy**. The site will say that no database is connected yet.
+3. In the project, open **Storage**, create a **Neon** database on the **Free** plan in **Washington, D.C. (US East)**, and connect it to the project. Keep the normal password login, not OIDC tokens.
+4. Open **Deployments**, and choose **Redeploy** on the latest one. The app creates its own tables the first time it's opened.
 
-Each push to the main branch redeploys the app. It is offline for a few seconds while that happens.
+After that, each push to the main branch updates the site and the data stays.
 
-**Before you share the link:** there is no login, so anyone with the URL can upload, decide, roll back and export. Use made-up data only.
-
-**Backups:** Render advises against restoring its disk snapshots for databases. To make a safe copy, open the service's **Shell** in Render and run this with a new file name each time:
-
-```
-python -c "import sqlite3; sqlite3.connect('/var/data/property-trust.db').execute(\"VACUUM INTO '/var/data/backup-1.db'\")"
-```
-
-The copy is on the same disk, so download it as well.
+- **No login:** anyone with the URL can upload, decide, roll back and export. Use made-up data only.
+- **Test branches:** if you connect the database to Vercel's preview deployments too, they may share the live data. Connect it to Production only.
+- **Slow first visit:** after a quiet spell, the first page can take a few seconds.
 
 ## How it works
 
@@ -63,10 +57,14 @@ Final records are never patched. They are rebuilt from the raw imports and the d
 | `app/matching.py` | Decides which rows are the same home |
 | `app/merging.py` | Picks the final value for each field |
 | `app/summary.py` | Problem counts and quality score |
-| `app/store.py` | Database, staging, rollback and change log |
+| `app/store.py` | Staging, rollback, decisions and change log |
+| `app/db.py` | Tables, and the few differences between SQLite and Postgres |
 | `app/export.py` | Clean CSV |
 | `app/main.py`, `app/templates/` | Web pages |
+| `server.py` | Starts the app |
 
-The data lives in `property-trust.db`. Set `DB_PATH`, `HOST` or `PORT` to change where it is stored or served.
+On your computer the data lives in one file, `property-trust.db`. Set `DB_PATH`, `HOST` or `PORT` to change where it is stored or served. If `DATABASE_URL` is set, the app uses that Postgres database instead.
+
+To run the tests on Postgres too, set `TEST_DATABASE_URL` to a spare database: `TEST_DATABASE_URL=postgresql://... ./run.sh test`. Each test creates its own schema and leaves it there.
 
 The reasons behind the rules, and the known limits, are in [DECISIONS.md](DECISIONS.md).

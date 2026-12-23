@@ -13,8 +13,8 @@ from .conftest import ROOT, make_csv
 
 
 @pytest.fixture
-def path(tmp_path):
-    return tmp_path / "web.db"
+def path(database):
+    return database
 
 
 def open_app(path, person="Ana"):
@@ -67,6 +67,11 @@ def test_saving_a_name_returns_to_our_own_page_only(web, referer, back):
 
 def test_health(web):
     assert web.get("/health").json() == {"status": "ok"}
+
+
+def test_missing_database_is_explained():
+    reply = open_app(None).get("/")
+    assert reply.status_code == 409 and "No database is connected" in reply.text
 
 
 def test_preview_then_publish_then_export(web):

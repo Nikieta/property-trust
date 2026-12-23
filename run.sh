@@ -10,4 +10,4 @@ if ! cmp -s requirements.txt .venv/installed.txt; then
 fi
 if [ "$1" = "test" ]; then shift; exec .venv/bin/python -m pytest "$@"; fi
 echo "Open http://${HOST:-127.0.0.1}:${PORT:-8000}"
-exec .venv/bin/python -m uvicorn app.main:app --host "${HOST:-127.0.0.1}" --port "${PORT:-8000}"
+exec .venv/bin/python -m uvicorn server:app --host "${HOST:-127.0.0.1}" --port "${PORT:-8000}"

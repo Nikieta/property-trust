@@ -1,7 +1,7 @@
 """The web pages. Rules live in the other modules; this file only connects them to forms."""
 
 import hashlib
-import os
+import threading
 from datetime import date
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import cleaning, store
+from . import cleaning, db, store
 from .csv_reader import CsvError
 from .export import export_csv
 from .merging import READY, REJECTED, REVIEW, Record, usable_values
@@ -19,7 +19,8 @@ from .rules import FIELDS, NUMBER_FIELDS, label, load_rules
 from .summary import KEY_FIELDS
 
 HERE = Path(__file__).parent
-MAX_UPLOAD = 5_000_000
+MAX_UPLOAD = 4_000_000  # Vercel refuses requests over 4.5 MB
+MAX_CHANGES_SHOWN = 1000
 PAGE_SIZE = 10
 MONEY = {"list_price", "arv_estimate", "repair_estimate", "rent_estimate_monthly"}
 
@@ -34,14 +35,9 @@ def show(value, field: str = "") -> str:
     return str(value)
 
 
-def create_app(db_path: Path, rules_path: Path) -> FastAPI:
+def create_app(database: Path | str | None, rules_path: Path) -> FastAPI:
+    """database is a SQLite path, a Postgres address, or None if none is connected yet."""
     rules = load_rules(rules_path)
-    setup = store.connect(db_path)
-    setup.execute("PRAGMA journal_mode = WAL")
-    store.create_tables(setup)
-    store.refresh_after_rule_change(setup, rules)
-    setup.close()
-
     app = FastAPI(title="Property Trust", docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     templates = Jinja2Templates(directory=HERE / "templates")
@@ -80,10 +76,19 @@ def create_app(db_path: Path, rules_path: Path) -> FastAPI:
             raise store.StoreError("Enter your name at the top of the page first. Every action is logged with a name.")
         return person
 
+    setup_lock, setup_done = threading.Lock(), threading.Event()
+
     class Database:
-        """One connection per request."""
+        """One connection per request. The first one also creates the tables if needed."""
         def __enter__(self):
-            self.conn = store.connect(db_path)
+            if database is None:
+                raise store.StoreError("No database is connected yet. In Vercel, open Storage, add Neon, then redeploy.")
+            self.conn = db.connect(database)
+            with setup_lock:
+                if not setup_done.is_set():
+                    self.conn.create_tables()
+                    store.refresh_after_rule_change(self.conn, rules)
+                    setup_done.set()
             return self.conn
 
         def __exit__(self, *_):
@@ -123,7 +128,7 @@ def create_app(db_path: Path, rules_path: Path) -> FastAPI:
         person = need_person(request)
         content = file.file.read(MAX_UPLOAD + 1)
         if len(content) > MAX_UPLOAD:
-            raise CsvError("The file is over 5 MB. Split it and try again.")
+            raise CsvError("The file is over 4 MB. Split it and try again.")
         with Database() as conn:
             batch_id = store.stage(conn, file.filename or "upload.csv", content, person, rules, date.today())
         return RedirectResponse(f"/imports/{batch_id}", 303)
@@ -146,7 +151,7 @@ def create_app(db_path: Path, rules_path: Path) -> FastAPI:
                 rows = store.load_rows(conn, batch_id)
                 ids = {row.id for row in rows}
                 touched = [r for r in result.records if any(row.id in ids for row in r.rows)]
-                lines = {row["id"]: row for row in store.raw_rows(conn, [row.id for row in rows])}
+                lines = store.line_numbers(conn, batch_id)
                 context["open"] = [r for r in touched if r.status == REVIEW]
                 context["rejected"] = (
                     [(f"Line {lines[row.id]['line']}", " / ".join(v for v in list(lines[row.id]["data"].values())[:6] if v), row.reject_reason)
@@ -155,7 +160,7 @@ def create_app(db_path: Path, rules_path: Path) -> FastAPI:
                        for r in touched if r.status == REJECTED for row in r.rows if row.id in ids])
                 context["changes"] = [
                     {**change, "line": lines[row.id]["line"]} for row in rows for change in row.changes]
-        return page(request, "import.html", **context)
+        return page(request, "import.html", max_changes=MAX_CHANGES_SHOWN, **context)
 
     @app.post("/imports/{batch_id}/{action}")
     def import_action(request: Request, batch_id: int, action: str, note: str = Form("")):
@@ -206,7 +211,7 @@ def create_app(db_path: Path, rules_path: Path) -> FastAPI:
                value: str = Form(""), note: str = Form("")):
         person, note = need_person(request), " ".join(note.split())[:500]
         with Database() as conn:
-            with store.transaction(conn):
+            with db.transaction(conn):
                 _, _, record = find_record(conn, number)
                 if not record:
                     raise store.StoreError("That record is no longer published.")
@@ -273,7 +278,7 @@ def create_app(db_path: Path, rules_path: Path) -> FastAPI:
         if action not in ("same", "different"):
             raise store.StoreError("That action doesn't exist.")
         with Database() as conn:
-            with store.transaction(conn):
+            with db.transaction(conn):
                 result = store.current_result(conn, rules)
                 numbers = store.record_ids(conn, result)
                 by_number = {numbers[id(record)]: record for record in result.records}
@@ -335,13 +340,3 @@ def create_app(db_path: Path, rules_path: Path) -> FastAPI:
             "Content-Disposition": f'attachment; filename="clean-properties-{date.today()}.csv"'})
 
     return app
-
-
-ROOT = HERE.parent
-
-
-def __getattr__(name: str):
-    """Build the real app only when the server asks for it, so tests never touch the real database."""
-    if name == "app":
-        return create_app(Path(os.environ.get("DB_PATH", ROOT / "property-trust.db")), ROOT / "rules.yaml")
-    raise AttributeError(name)

@@ -1,18 +1,21 @@
 import copy
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 
+import psycopg
 import pytest
 
 from app import store
+from app.db import APPEND_ONLY, connect, transaction
 from app.merging import usable_values
 
 from .conftest import TODAY, make_csv
 
 
 @pytest.fixture
-def db(tmp_path):
-    conn = store.connect(tmp_path / "test.db")
-    store.create_tables(conn)
+def db(database):
+    conn = connect(database)
+    conn.create_tables()
     yield conn
     conn.close()
 
@@ -29,13 +32,13 @@ def records(db, rules):
 
 
 def set_value(db, rules, record, field, value):
-    with store.transaction(db):
+    with transaction(db):
         store.save_decision(db, rules, "Ben", "set", record.keys, field=field, value=value,
                             evidence=usable_values(field, record.rows))
 
 
 def dump(db, *tables):
-    return {t: [tuple(row) for row in db.execute(f"SELECT * FROM {t}")] for t in tables}
+    return {t: sorted(tuple(dict(row).values()) for row in db.execute(f"SELECT * FROM {t}")) for t in tables}
 
 
 def test_staging_does_not_touch_published_records(db, rules):
@@ -98,7 +101,7 @@ def test_rollback_restores_the_previous_state(db, rules):
     assert records(db, rules)[0].fields["list_price"].value == 150000
     store.roll_back(db, second, "Ana", rules)
     assert dump(db, "snapshots") == before
-    assert db.execute("SELECT COUNT(*) FROM raw_rows").fetchone()[0] == 3   # raw rows are kept
+    assert db.execute("SELECT COUNT(*) AS n FROM raw_rows").fetchone()["n"] == 3   # raw rows are kept
     with pytest.raises(store.StoreError, match="rolled back"):
         store.roll_back(db, second, "Ana", rules)
 
@@ -140,7 +143,7 @@ def test_corrected_city_keeps_later_decisions(db, rules):
     record, = records(db, rules)
     assert (record.group.city, record.fields["beds"].value, record.status) == ("Dallas", 4, "ready")
     assert len(set(store.record_ids(db, store.current_result(db, rules)).values())) == 1
-    assert db.execute("SELECT COUNT(*) FROM snapshots").fetchone()[0] == 1
+    assert db.execute("SELECT COUNT(*) AS n FROM snapshots").fetchone()["n"] == 1
 
 
 def test_history_is_complete_and_cannot_be_edited(db, rules):
@@ -153,11 +156,12 @@ def test_history_is_complete_and_cannot_be_edited(db, rules):
     assert ("beds", "", "3", "merge.fill", "Automatic rule") in log
     assert ("beds", "3", "5", "human", "Ben") in log
     assert all(c["at"] and c["reason"] for c in store.history(db, record, number))
-    for table in store.APPEND_ONLY:
-        with pytest.raises(sqlite3.IntegrityError):
+    for table in APPEND_ONLY:
+        with pytest.raises((sqlite3.IntegrityError, psycopg.errors.RaiseException)):
             db.execute(f"DELETE FROM {table}")
-        with pytest.raises(sqlite3.IntegrityError):
-            db.execute(f"UPDATE {table} SET id = id")
+        with pytest.raises((sqlite3.IntegrityError, psycopg.errors.RaiseException)):
+            column = "line" if table == "raw_rows" else "at"
+            db.execute(f"UPDATE {table} SET {column} = {column}")
 
 
 def test_a_failed_publish_changes_nothing(db, rules, monkeypatch):
@@ -207,3 +211,20 @@ def test_changed_source_order_applies_on_restart_and_is_logged(db, rules):
     store.refresh_after_rule_change(db, edited)
     last = db.execute("SELECT * FROM changes ORDER BY id DESC LIMIT 1").fetchone()
     assert (last["old_value"], last["new_value"]) == ("4", "3") and "rules.yaml" in last["reason"]
+
+
+def test_simultaneous_uploads_of_one_file_store_it_once(db, database, rules):
+    def attempt(_):
+        conn = connect(database)
+        try:
+            conn.create_tables()
+            return store.stage(conn, "x.csv", make_csv({}), "Ana", rules, TODAY)
+        except store.DuplicateFile:
+            return None
+        finally:
+            conn.close()
+
+    with ThreadPoolExecutor(6) as pool:
+        stored = [batch for batch in pool.map(attempt, range(6)) if batch]
+    assert len(stored) == 1
+    assert db.execute("SELECT COUNT(*) AS n FROM raw_rows").fetchone()["n"] == 1
