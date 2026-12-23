@@ -58,11 +58,13 @@ class CleanRow:
     id: int = 0
     batch_id: int = 0
     sequence: int = 0
+    # The city as it arrived, kept when a person corrects it so the key never changes.
+    arrived_city: str = ""
 
     @property
     def key(self) -> str:
-        """Identifies the home this row describes, using only the row itself."""
-        return f"{self.address}|{self.unit}|{self.city}|{self.state}".lower()
+        """Identifies the home this row describes, using only the row itself. Decisions are stored against it."""
+        return f"{self.address}|{self.unit}|{self.arrived_city or self.city}|{self.state}".lower()
 
     def to_dict(self) -> dict:
         return asdict(self)
