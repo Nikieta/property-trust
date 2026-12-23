@@ -27,7 +27,7 @@ UNIT_WORDS = {
 PROBLEM_REASONS = {
     "missing": "The text means blank.",
     "incomplete": "Digits are missing and we can't know which.",
-    "impossible": "Outside the limits in rules.yaml, or a ZIP from another state.",
+    "impossible": "Outside the limits in rules.yaml.",
     "unreadable": "We couldn't read this without guessing.",
     "ambiguous": "Could be day-first or month-first, and the file doesn't prove which.",
     "future": "A listing date can't be later than the import.",
@@ -141,7 +141,9 @@ def clean_row(raw: dict, rules: dict, orders: dict, today: date, malformed: str 
     for name in FIELDS:
         cell = row.cells[name]
         if cell.problem:
-            log(name, "", f"{name}.{cell.problem}", f"Not used. {PROBLEM_REASONS[cell.problem]}")
+            wrong_state = name == "zip" and cell.problem == "impossible"
+            reason = f"This ZIP isn't in {state}." if wrong_state else PROBLEM_REASONS[cell.problem]
+            log(name, "", f"{name}.{cell.problem}", f"Not used. {reason}")
         elif name in NUMBER_FIELDS and same_number(cell):
             continue  # "3.0" and "3" are the same number
         else:

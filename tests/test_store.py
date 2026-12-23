@@ -1,3 +1,4 @@
+import copy
 import sqlite3
 
 import pytest
@@ -194,3 +195,15 @@ def test_challenge_file_summary(db, rules, messy_csv):
     problems = {p["name"]: (p["before"], p["after"]) for p in summary["problems"]}
     assert problems["ZIP missing or unusable"] == (27, 20)
     assert problems["Beds missing or unusable"] == (20, 11)
+    price = next(p for p in summary["problems"] if p["name"].startswith("List price"))
+    assert (price["before"], price["after"], price["rejected"]) == (10, 0, 5)
+
+
+def test_changed_source_order_applies_on_restart_and_is_logged(db, rules):
+    upload(db, rules, {"beds": "3"}, {"beds": "4", "source": "county"})
+    assert records(db, rules)[0].fields["beds"].value == 4
+    edited = copy.deepcopy(rules)
+    edited["source_priority"]["house_facts"]["order"].reverse()
+    store.refresh_after_rule_change(db, edited)
+    last = db.execute("SELECT * FROM changes ORDER BY id DESC LIMIT 1").fetchone()
+    assert (last["old_value"], last["new_value"]) == ("4", "3") and "rules.yaml" in last["reason"]

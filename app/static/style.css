@@ -1,0 +1,35 @@
+:root { --ink: #1d2523; --soft: #5d6965; --line: #d9dfdc; --page: #f4f6f5; --accent: #17594a; --amber: #ffe9b8; --red: #a32a1f; --pink: #fbeae7; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+a { color: var(--accent); }
+h1 { font-size: 1.4rem; margin: 0 0 .6rem; } h2 { font-size: 1.05rem; margin: 1.4rem 0 .5rem; }
+main { max-width: 1280px; margin: 0 auto; padding: 1rem; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; padding: .5rem 1rem; background: #fff; border-bottom: 1px solid var(--line); }
+.brand { font-weight: 700; text-decoration: none; color: var(--ink); }
+nav { display: flex; flex-wrap: wrap; gap: 1rem; flex: 1; }
+.who { display: flex; align-items: center; gap: .4rem; } .who input { width: 9rem; }
+input, select, button { font: inherit; padding: .35rem .6rem; border: 1px solid #aab5b0; border-radius: 6px; background: #fff; color: inherit; max-width: 100%; }
+button { background: var(--accent); border-color: var(--accent); color: #fff; cursor: pointer; }
+button.quiet { background: #fff; color: var(--accent); } button.danger { background: #fff; color: var(--red); border-color: var(--red); }
+:focus-visible { outline: 3px solid #6fb7a4; outline-offset: 1px; }
+.panel { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: .8rem 1rem; margin: 0 0 .8rem; }
+.panel h2 { margin-top: 0; } .panel p { margin: .2rem 0 .5rem; }
+.upload, .decide, .heading, .actions, .tabs { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; }
+.upload label { flex: 1 1 18rem; } .heading { justify-content: space-between; } .decide { margin: .5rem 0; }
+.actions form { display: flex; gap: .4rem; } .tabs .on { font-weight: 700; color: var(--ink); text-decoration: none; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .8rem; margin-bottom: .8rem; }
+.tile { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: .6rem .9rem; color: inherit; text-decoration: none; }
+.tile b { font-size: 1.5rem; margin-right: .2rem; } .tile small { display: block; color: var(--soft); } .tile.ask { border-color: #d39a1f; background: #fffaf0; }
+.columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: .8rem; align-items: start; }
+.scroll { overflow-x: auto; } table { border-collapse: collapse; width: 100%; background: #fff; }
+th, td { text-align: left; padding: .35rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; } thead th { color: var(--soft); font-size: .85rem; }
+.tight th, .tight td { padding: .2rem .45rem; font-size: .9rem; } .n { text-align: right; font-variant-numeric: tabular-nums; } .over { text-align: center; } .nowrap { white-space: nowrap; }
+.compare td, .compare thead th { border-left: 1px solid var(--line); } .compare small { display: block; color: var(--soft); font-weight: 400; }
+.differs { background: var(--amber); font-weight: 600; } .bad { color: var(--red); background: var(--pink); } .final { font-weight: 700; }
+.tag { display: inline-block; font-size: .8rem; font-weight: 600; padding: .05rem .5rem; border-radius: 99px; background: #e8ecea; white-space: nowrap; }
+.tag.published, .tag.ready { background: #d8eee6; color: #0f4a3c; } .tag.staged, .tag.review { background: var(--amber); color: #5a4100; } .tag.held, .tag.rejected { background: var(--pink); color: var(--red); }
+.alert, .note { padding: .5rem .8rem; border-radius: 6px; margin: 0 0 .8rem; } .alert { background: var(--pink); color: #7c1d14; } .note { background: #e4efeb; }
+.hint { color: var(--soft); } .up { color: #0f6b4f; } .down { color: var(--red); } .done { background: #edf7f3; }
+details summary { cursor: pointer; font-weight: 600; } dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .4rem; } dd { margin: 0; overflow-wrap: anywhere; } dt { color: var(--soft); font-size: .85rem; }
+.sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+@media (max-width: 800px) { .columns { grid-template-columns: minmax(0, 1fr); } .tile small { display: block; } button, input, select { min-height: 44px; } }

@@ -1,5 +1,7 @@
 # The cleaning rules. Edit this file, save it, and restart the app.
-# Changes apply to files uploaded from then on. Keep the indentation as it is.
+# Spellings, limits and column names apply to files uploaded from then on.
+# Source order and the "ask a person" settings apply to every record on restart,
+# and any value that changes is logged. Keep the indentation as it is.
 
 # ---- Limits -----------------------------------------------------------------
 # A value outside these limits is treated as impossible: it is never used,

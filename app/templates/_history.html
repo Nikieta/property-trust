@@ -1,0 +1,5 @@
+<div class="scroll"><table>
+  <thead><tr><th>When (UTC)</th><th>Who</th><th>Row</th><th>Field</th><th>Old value</th><th>New value</th><th>Rule</th><th>Why</th></tr></thead>
+  <tbody>{% for c in history %}<tr><td class="nowrap">{{ c.at[:19].replace("T", " ") }}</td><td>{{ c.person }}</td><td>{{ c.raw_row_id or "final" }}</td><td>{{ label(c.field) }}</td>
+  <td>{{ c.old_value or "blank" }}</td><td>{{ c.new_value or "blank" }}</td><td><code>{{ c.rule }}</code></td><td>{{ c.reason }}</td></tr>{% endfor %}</tbody>
+</table></div>

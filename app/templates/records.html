@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Records · Property Trust{% endblock %}
+{% block main %}
+<h1>Records</h1>
+<form class="decide" action="/records" hx-get="/records" hx-target="#found" hx-trigger="input changed delay:250ms, change, submit">
+  <label>Search <input type="search" name="q" value="{{ q }}" placeholder="Address, city or ZIP"></label>
+  <label>Status <select name="status">{% for value, text in [("all", "All"), ("ready", "Ready"), ("review", "Needs review"), ("rejected", "Rejected")] %}<option value="{{ value }}" {{ "selected" if status == value }}>{{ text }}</option>{% endfor %}</select></label>
+  <noscript><button>Search</button></noscript>
+</form>
+<div id="found">{% include "_records.html" %}</div>
+{% endblock %}

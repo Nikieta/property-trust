@@ -1,0 +1,8 @@
+<p class="hint">{{ records | length }} records</p>
+<div class="scroll"><table>
+  <thead><tr><th>No.</th><th>Home</th><th>ZIP</th><th class="n">Price</th><th class="n">Beds</th><th class="n">Baths</th><th class="n">Sq ft</th><th class="n">Rows</th><th>Status</th></tr></thead>
+  <tbody>{% for r in records %}<tr>
+    <td>{{ numbers[id(r)] }}</td><td><a href="/records/{{ numbers[id(r)] }}">{{ r.title }}</a></td>
+    <td>{{ show(r.fields.zip.value) }}</td>{% for name in ("list_price", "beds", "baths", "sqft") %}<td class="n">{{ show(r.fields[name].value, name) }}</td>{% endfor %}
+    <td class="n">{{ r.rows | length }}</td><td><span class="tag {{ r.status }}">{{ STATUS_WORDS[r.status] }}</span></td></tr>{% endfor %}</tbody>
+</table></div>

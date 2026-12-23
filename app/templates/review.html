@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}Review · Property Trust{% endblock %}
+{% block main %}
+<h1>Review queue</h1>
+<p class="tabs">{% for name, text in [("all", "All"), ("pairs", "Possible duplicates"), ("conflicts", "Disagreements"), ("gaps", "Missing values")] %}
+  <a href="/review?kind={{ name }}" class="{{ 'on' if kind == name }}">{{ text }} ({{ counts.values() | sum if name == "all" else counts[name] }})</a>{% endfor %}</p>
+<p class="hint">These records stay out of the export until settled. Amber cells disagree. Struck-through values couldn't be used.</p>
+{% for name, item in items %}
+  {% if name == "pairs" %}{% set a, b, reason = item %}
+  <article class="panel card">
+    <h2>Are these the same home?</h2><div class="message"></div><p><strong>{{ reason }}</strong></p>
+    <form method="post" action="/pairs/decide" hx-post="/pairs/decide" hx-target="closest .card" hx-swap="outerHTML" class="decide">
+      <input type="hidden" name="a" value="{{ numbers[id(a)] }}"><input type="hidden" name="b" value="{{ numbers[id(b)] }}"><input type="hidden" name="seen" value="{{ version(a, b) }}">
+      <button name="action" value="same">Same home, merge them</button><button name="action" value="different" class="quiet">Different homes</button>
+    </form>
+    {{ m.compare([a, b]) }}
+  </article>
+  {% else %}{{ m.record_card(item, numbers[id(item)], version(item)) }}{% endif %}
+{% else %}<p class="note">Nothing needs a decision.</p>{% endfor %}
+<p class="tabs">{% if start %}<a href="/review?kind={{ kind }}&start={{ [start - size, 0] | max }}">Previous</a>{% endif %}
+{% if start + size < total %}<a href="/review?kind={{ kind }}&start={{ start + size }}">Next {{ [size, total - start - size] | min }}</a>{% endif %}</p>
+{% if lookalikes %}<details class="panel"><summary>For information: {{ lookalikes | length }} groups of different addresses with identical details</summary>
+  <p>These may be copied listings. They are never merged and don't block the export.</p>
+  <ul>{% for group in lookalikes %}<li>{% for record in group %}<a href="/records/{{ numbers[id(record)] }}">{{ record.title }}</a>{{ "; " if not loop.last }}{% endfor %}</li>{% endfor %}</ul></details>{% endif %}
+{% endblock %}

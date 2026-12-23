@@ -73,7 +73,7 @@ def _fixes(rows, touched, ids) -> dict[str, int]:
 
 
 def _problems(rows: list[CleanRow], automatic: Result, actual: Result) -> list[dict]:
-    """Rows affected on arrival, and rows still affected in records waiting for review."""
+    """Rows affected on arrival, rows still waiting for a person, and rows whose home was rejected."""
     home_before = {row.id: record for record in automatic.records for row in record.rows}
     home_now = {row.id: record for record in actual.records for row in record.rows}
 
@@ -94,7 +94,8 @@ def _problems(rows: list[CleanRow], automatic: Result, actual: Result) -> list[d
     ]
     for name in KEY_FIELDS:
         gaps = [row for row in rows if row.cells[name].value is None]
-        table.append((f"{label(name)} missing or unusable", len(gaps), sum(open_now(row, field=name) for row in gaps)))
+        table.append((f"{label(name)} missing or unusable", len(gaps), sum(open_now(row, field=name) for row in gaps),
+                      sum(home_now[row.id].status == REJECTED for row in gaps)))
     bad_dates = [row for row in rows if row.cells["listed_date"].problem not in (None, "missing")]
     table.append(("Listing date unusable", len(bad_dates),
                   sum(home_now[row.id].fields["listed_date"].value is None for row in bad_dates)))
@@ -106,4 +107,5 @@ def _problems(rows: list[CleanRow], automatic: Result, actual: Result) -> list[d
         ("Possible duplicate needing a person", sum(bool(home_before[row.id].near) for row in rows),
          sum(bool(home_now[row.id].near) for row in rows)),
     ]
-    return [{"name": name, "before": before, "after": after} for name, before, after in table if before or after]
+    return [{"name": name, "before": before, "after": after, "rejected": sum(rejected)}
+            for name, before, after, *rejected in table if before or after]

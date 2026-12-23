@@ -1,0 +1,17 @@
+Listing ID,Street Address,Apt,Town,ST,Zip Code,Type,Bedrooms,BA,Living Area,Built,Lot Size,Asking Price,ARV,Repair Cost,Monthly Rent,DOM,Listing Status,Data Source,List Date,Agent Notes
+N01,2765 walnut drive,,Dallas,Texas,75236,sfr,4,1.5,"2,035 sq ft",1965,5169,$151K,259000,21000,2630,99,active,partner_feed,14-01-2027,Price update for a home already in the first file
+N02,7470 Poplar Dr.,,Dallas,TX,75236,SFR,5,2,3113,1973,5684,189000,360000,27000,3840,60,New,County,22-11-2026,Fills beds and sqft missing from the first file
+N03,100 Main Street,Apt 1,Houston,TX,77040,Townhome,2,1,900,1999,1200,180000,230000,10000,1500,5,New,Agent,03-04-2026,Unit 1
+N04,100 Main St #2,,Houston,TX,77040,Townhome,2,1,900,1999,1200,180000,230000,10000,1500,5,New,Agent,05-06-2026,Unit 2 must stay separate
+N05,100 MAIN ST UNIT 2,,HOUSTON,TX,77040-1234,Townhome,2,1,900,1999,1200,"$183,000",230000,10000,1500,5,New,County,17-03-2026,Same as N04 with a small price gap
+N06,2881 Sycamor St,,Atlanta,GA,30346,Townhouse,3,2.5,2169,2014,9491,271000,366000,39000,3650,12,Active,Legacy,28-02-2026,Street typo of a home in the first file
+N07,55 Harbor Rd,,Huston,TX,77040,Duplex,3,2,1500,1980,5000,210000,300000,20000,1900,8,Active,Partner,09-05-2026,Misspelled city not in rules.yaml
+N08,88 Beacon St,,Boston,MA,2139,Condo,2,1,950,1920,0,640000,700000,15000,3200,8,Active,Partner,11-02-2026,Lost leading zero and an unknown property type
+N09,12 Peach Ave,,Atlanta,GA,90210,Duplex,3,2,1500,1980,5000,210000,300000,20000,1900,8,Active,Manual,12-12-2025,ZIP from another state
+N10,14 Peach Ave,,Atlanta,GA,30346,Duplex,3.5,2,1500,1980,5000,"1,85,000",300000,20000,1900,8,Active,Manual,19-10-2026,Half a bedroom and misplaced commas
+N11,16 Peach Ave,,Atlanta,GA,30346,Duplex,3,2,1500,1980,5000,2100000,300000,20000,1900,8,Active,Manual,31-02-2026,Extra digit in the price and a date that does not exist
+N12,18 Peach Ave,,Atlanta,GA,30346,Duplex,N/A,TBD,1500,1980,5000,-210000,300000,20000,1900,8,Active,Manual,01-02-2026,Negative price
+N13,Peach Avenue,,Atlanta,GA,30346,Duplex,3,2,1500,1980,5000,210000,300000,20000,1900,8,Active,Manual,01-02-2026,No house number
+N14,20 Peach Ave Apt 3,5,Atlanta,GA,30346,Duplex,3,2,1500,1980,5000,210000,300000,20000,1900,8,Active,Agent,01-02-2026,Two different units
+N15,22 Peach Ave,,Atlanta,GA,30346,Duplex,3,2,1500,1980,5000,210000,300000,20000,1900,8,Active,Zillow Export,01-02-2026,=1+1
+N16,9 McKinney Ave,,Austin,TX,78701,Single-Family,3,2,1800,2001,4000,450000,520000,20000,2800,8,Active,Partner,01-02-2026,New city that is not a typo

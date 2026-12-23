@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Import {{ batch.id }} · Property Trust{% endblock %}
+{% macro change(now, before) %}{% if before is none %}<span class="hint">first import</span>{% elif now > before %}<span class="up">▲ {{ now - before }} better</span>{% elif now < before %}<span class="down">▼ {{ before - now }} worse</span>{% else %}<span class="hint">same</span>{% endif %}{% endmacro %}
+{% block main %}
+<div class="heading">
+  <h1>{{ batch.filename }} <span class="tag {{ batch.status }}">{{ batch.status.replace("_", " ") }}</span></h1>
+  <div class="actions">
+  {% if batch.status in ("staged", "held") %}
+    {% if not batch.missing_columns %}
+    <form method="post" action="/imports/{{ batch.id }}/publish">
+      {% if batch.status == "held" %}<label class="sr" for="why">Why publish anyway?</label><input id="why" name="note" placeholder="Why publish anyway?" required>{% endif %}
+      <button>{{ "Publish anyway" if batch.status == "held" else "Publish" }}</button>
+    </form>
+    {% endif %}
+    <form method="post" action="/imports/{{ batch.id }}/discard"><button class="quiet">Discard</button></form>
+  {% elif batch.status == "published" %}
+    <form method="post" action="/imports/{{ batch.id }}/rollback" onsubmit="return confirm('Take this import out of the published data? Decisions are kept.')"><button class="quiet">Roll back</button></form>
+  {% endif %}
+  </div>
+</div>
+{% if batch.status == "held" %}<p class="alert"><strong>On hold.</strong> {{ batch.hold_reason }}{% if batch.missing_columns %} Fix the file and upload it again.{% endif %}</p>
+{% elif batch.status == "staged" %}<p class="note">This is a preview. Nothing is published until you press Publish.</p>{% endif %}
+
+{% if summary %}
+<div class="tiles four">
+  <div class="tile"><b>{{ summary.rows }}</b> rows arrived<small>{{ summary.records }} homes: {{ summary.records - summary.matched_existing }} new, {{ summary.matched_existing }} already known</small></div>
+  <div class="tile"><b>{{ summary.fixed.values() | sum + summary.repeats }}</b> fixes made<small>{% for name, count in summary.fixed.items() %}{{ name }}: {{ count }}. {% endfor %}Repeat rows merged: {{ summary.repeats }}.</small></div>
+  <div class="tile {{ 'ask' if summary.status.review }}"><b>{{ summary.status.review }}</b> homes need a decision<small>{% if batch.status == "published" and summary.status.review %}<a href="/review">Open the review queue</a>{% else %}Held out of the export until settled{% endif %}</small></div>
+  <div class="tile"><b>{{ summary.status.ready }}</b> homes ready<small>Rejected: {{ summary.status.rejected }} for price or by a person, {{ summary.rejected_rows }} rows with no clear home</small></div>
+</div>
+<div class="columns">
+  <section class="panel">
+    <h2>Problems, in rows</h2>
+    <table class="tight">
+      <thead><tr><th>Problem</th><th class="n">On arrival</th><th class="n">Still open</th><th class="n">Rejected</th></tr></thead>
+      <tbody>{% for problem in summary.problems %}<tr><td>{{ problem.name }}</td><td class="n">{{ problem.before }}</td><td class="n">{{ problem.after }}</td><td class="n">{{ problem.rejected }}</td></tr>
+      {% else %}<tr><td colspan="4">No problems found.</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+  <section class="panel">
+    <h2>Quality: {{ summary.quality.score }}%</h2>
+    <p>{{ summary.quality.usable }} of {{ summary.quality.rows }} rows could be used without a person doing anything. Automatic fixes count as usable. Rows waiting for a decision and rejected rows don't.</p>
+    <div class="scroll"><table class="tight">
+      <thead><tr><th rowspan="2">Source</th><th class="n" rowspan="2">Rows</th><th class="n" rowspan="2">Quality</th><th rowspan="2">Since last import</th><th colspan="{{ KEY_FIELDS | length }}" class="over">Arrived with a usable value</th></tr>
+      <tr>{% for name in KEY_FIELDS %}<th class="n">{{ {"list_price": "Price", "sqft": "Sq ft"}.get(name, label(name)) }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for source, quality in summary.sources.items() %}<tr>
+        <td>{{ source }}</td><td class="n">{{ quality.rows }}</td><td class="n"><b>{{ quality.score }}%</b></td>
+        <td>{{ change(quality.score, previous[source].score if source in previous else none) }}</td>
+        {% for name in KEY_FIELDS %}<td class="n">{{ quality.complete[name] }}%</td>{% endfor %}
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+</div>
+{% endif %}
+
+{% if rejected %}<details class="panel"><summary>Rejected ({{ rejected | length }} rows)</summary><div class="scroll"><table>
+  <thead><tr><th>Where</th><th>Row</th><th>Why</th></tr></thead>
+  <tbody>{% for line, text, reason in rejected %}<tr><td>{{ line }}</td><td>{{ text }}</td><td>{{ reason }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
+{% if open %}<details class="panel"><summary>Needs a decision ({{ open | length }} homes)</summary><ul>{% for record in open %}<li>{{ record.title }}: {% for issue in record.issues %}{{ issue.message }} {% endfor %}{% for match in record.near %}{{ match.reason }} {% endfor %}</li>{% endfor %}</ul></details>{% endif %}
+{% if changes %}<details class="panel"><summary>Every value changed while cleaning ({{ changes | length }})</summary><div class="scroll"><table>
+  <thead><tr><th>Line</th><th>Field</th><th>Arrived as</th><th>Now</th><th>Rule</th><th>Why</th></tr></thead>
+  <tbody>{% for c in changes %}<tr><td>{{ c.line }}</td><td>{{ label(c.field) }}</td><td><code>{{ c.old or "blank" }}</code></td><td>{{ c.new or "blank" }}</td><td><code>{{ c.rule }}</code></td><td>{{ c.reason }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
+<details class="panel"><summary>Columns and import log</summary>
+  <p>{% for field, header in batch.columns.items() %}<code>{{ header }}</code> → {{ label(field) }}{{ ", " if not loop.last }}{% endfor %}</p>
+  {% if batch.ignored %}<p>Not used, but kept in the raw rows: {{ batch.ignored | join(", ") }}</p>{% endif %}
+  <ul>{% for event in batch.events %}<li>{{ event.at[:19].replace("T", " ") }} UTC: {{ event.action }} by {{ event.person }}{{ ". " ~ event.note if event.note }}</li>{% endfor %}</ul>
+</details>
+{% endblock %}

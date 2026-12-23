@@ -1,0 +1,6 @@
+{% import "_macros.html" as m with context %}
+{% if record.status == "review" and record.issues %}
+{{ m.record_card(record, number, version(record)) }}
+{% else %}
+<article class="panel card done" role="status"><strong>Saved.</strong> <a href="/records/{{ number }}">{{ record.title }}</a> is now {{ STATUS_WORDS[record.status] | lower }}. You can undo this on the record page.</article>
+{% endif %}

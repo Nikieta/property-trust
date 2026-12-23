@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Imports · Property Trust{% endblock %}
+{% block main %}
+<h1>Imports</h1>
+<div class="tiles">
+  <a class="tile" href="/records?status=ready"><b>{{ totals.ready }}</b> ready to export</a>
+  <a class="tile {{ 'ask' if totals.review }}" href="/review"><b>{{ totals.review }}</b> need a decision</a>
+  <a class="tile" href="/records?status=rejected"><b>{{ totals.rejected }}</b> rejected</a>
+</div>
+<form class="panel upload" method="post" action="/imports" enctype="multipart/form-data">
+  <label for="file"><strong>Upload a CSV.</strong> You'll see a preview before anything is published.</label>
+  <input id="file" type="file" name="file" accept=".csv,text/csv" required>
+  <button>Upload and preview</button>
+</form>
+{% if batches %}
+<div class="scroll"><table>
+  <thead><tr><th>Import</th><th>File</th><th>Status</th><th class="n">Rows</th><th class="n">Quality</th><th>Last action</th></tr></thead>
+  <tbody>
+  {% for batch in batches %}
+    <tr>
+      <td><a href="/imports/{{ batch.id }}">#{{ batch.id }}</a></td><td>{{ batch.filename }}</td>
+      <td><span class="tag {{ batch.status }}">{{ batch.status.replace("_", " ") }}</span></td>
+      <td class="n">{{ batch.summary.rows if batch.summary else "" }}</td>
+      <td class="n">{{ batch.summary.quality.score ~ "%" if batch.summary else "" }}</td>
+      {% set last = batch.events[-1] %}<td>{{ last.action }} by {{ last.person }}, {{ last.at[:16].replace("T", " ") }} UTC</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="hint">No imports yet. Try data/messy-properties.csv from this project.</p>{% endif %}
+{% endblock %}

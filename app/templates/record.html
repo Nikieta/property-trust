@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% block title %}{{ record.title }} · Property Trust{% endblock %}
+{% block main %}
+{% set seen = version(record) %}
+<div class="heading"><h1>{{ record.title }} <span class="tag {{ record.status }}">{{ STATUS_WORDS[record.status] }}</span></h1><span class="hint">Record {{ number }}</span></div>
+{% if record.reject_reason %}<p class="alert">{{ record.reject_reason }}</p>{% endif %}
+{% for match in record.near %}<p class="note">{{ match.a.address }} / {{ match.b.address }}: {{ match.reason }} <a href="/review?kind=pairs">Settle it in the review queue</a></p>{% endfor %}
+{{ m.issue_forms(record, number, seen, false) }}
+
+<h2>Final values</h2>
+<div class="scroll"><table>
+  <thead><tr><th>Field</th><th>Final value</th><th>Came from</th><th>Why</th></tr></thead>
+  <tbody>{% for name, final in record.fields.items() %}<tr><th>{{ label(name) }}</th><td><b>{{ show(final.value, name) }}</b></td><td>{{ final.sources | join(", ") or "nobody" }}</td><td>{{ final.reason }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% if record.warnings %}<ul class="hint">{% for warning in record.warnings %}<li>{{ warning }}</li>{% endfor %}</ul>{% endif %}
+
+<h2>Rows side by side</h2>
+{{ m.compare([record]) }}
+
+<h2>Change this record</h2>
+<div class="panel">
+{% call m.decision_form(number, seen, false) %}
+  <label>Field <select name="field">{% for name in FIELDS %}<option value="{{ name }}">{{ label(name) }}</option>{% endfor %}<option value="city">City</option></select></label>
+  <label>Correct value <input name="value" required></label> <label>Note <input name="note"></label> <button name="action" value="edit">Save</button>
+{% endcall %}
+{{ m.reject_form(number, seen, false) }}
+{% if decisions and decisions[-1].action != "undo" %}{% call m.decision_form(number, seen, false) %}<button name="action" value="undo" class="quiet">Undo all decisions on this record</button>{% endcall %}{% endif %}
+</div>
+
+<h2>Decisions</h2>
+{% if decisions %}<ul>{% for d in decisions %}<li>{{ d.at[:19].replace("T", " ") }} UTC, <b>{{ d.person }}</b>:
+  {% if d.action == "set" %}set {{ label(d.field) }} to {{ show(d.value, d.field) if d.value is not none else "unknown" }}{% elif d.action == "same" %}merged two records{% elif d.action == "different" %}kept two records apart{% elif d.action == "undo" %}undid all decisions{% else %}rejected the record{% endif %}{{ ". " ~ d.note if d.note }}</li>{% endfor %}</ul>
+{% else %}<p class="hint">No one has made a decision on this record.</p>{% endif %}
+
+<h2>Raw rows, exactly as they arrived</h2>
+{% for row in raw %}<details class="panel" {{ "open" if raw | length == 1 }}><summary>Row {{ row.id }}: {{ row.filename }}, line {{ row.line }}</summary>
+  <dl>{% for name, value in row.data.items() %}<div><dt>{{ name }}</dt><dd><code>{{ value if value else "(empty)" }}</code></dd></div>{% endfor %}</dl></details>{% endfor %}
+
+<h2>Full history</h2>
+{% include "_history.html" %}
+{% endblock %}
