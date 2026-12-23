@@ -1,0 +1,31 @@
+id,address,city,state,zip,property_type,beds,baths,sqft,year_built,lot_sqft,list_price,arv_estimate,repair_estimate,rent_estimate_monthly,days_listed,status,source
+P001,1525 Hickory Ln,Fort Worth,TX,76114,Single Family,2,3,1976,1986,5535,156000.0,254000,25000.0,2660.0,28,Active,Partner Feed
+P002,2716 Willow Ln,Atlanta,GA,30353,Single Family,4,3,3082,2008,6547,184000.0,252000,33000.0,1520.0,28,Active,Partner Feed
+P003,6302 Maple Ct,Fort Worth,TX,76147,Townhouse,3,1,2320,1999,9925,340000.0,449000,56000.0,3900.0,74,Active,Partner Feed
+P004,2765 Walnut Dr,Dallas,TX,75236,Single Family,4,1.5,2035,1965,5169,147000.0,259000,21000.0,2630.0,78,Active,Agent Listing
+P005,626 Ash Dr,Houston,TX,77061,Single Family,3,2,1955,1983,5084,373000.0,490000,64000.0,3500.0,28,New,County Records
+P006,9678 Magnolia Ct,Atlanta,GA,30361,Single Family,4,2,2470,2013,7593,144000.0,213000,27000.0,1850.0,18,New,Legacy System
+P007,6353 Hickory Ln,Fort Worth,TX,76177,Single Family,5,1,1299,1974,13064,287000.0,461000,37000.0,2910.0,2,Active,County Records
+P008,8302 Ash Ave,Memphis,TN,38174,Single Family,2,2,2630,1975,8889,240000.0,372000,41000.0,2720.0,82,New,Agent Listing
+P009,5139 Elm St,Houston,TX,77040,Townhouse,3,1.5,3059,1955,5290,321000.0,446000,31000.0,3490.0,11,Pending,Partner Feed
+P010,8936 Ash Blvd,Houston,TX,77098,Single Family,3,3,2796,1976,9107,256000.0,275000,41000.0,1940.0,52,Active,Legacy System
+P011,1264 Willow Blvd,Indianapolis,IN,46217,Single Family,2,1.5,1770,1963,5104,187000.0,313000,21000.0,2220.0,5,Active,Partner Feed
+P012,4082 Ash Ln,Atlanta,GA,30362,Single Family,3,3,2838,1982,5545,255000.0,416000,46000.0,3690.0,13,Pending,County Records
+P013,3240 Elm Ct,Kansas City,MO,64167,Single Family,3,2,1071,1967,10912,128000.0,171000,23000.0,1120.0,24,Active,Legacy System
+P014,3973 Cedar Ln,Atlanta,GA,30372,Duplex,5,1,2665,1967,7502,153000.0,165000,36000.0,1750.0,52,Active,Agent Listing
+P015,8074 Cedar Ave,Kansas City,MO,64147,Single Family,2,2,1936,2013,4958,213000.0,286000,36000.0,2840.0,75,New,Partner Feed
+P016,3954 Magnolia St,Memphis,TN,38182,Single Family,2,1,2802,1975,13485,137000.0,169000,21000.0,1520.0,77,Active,Partner Feed
+P017,2245 Sycamore Blvd,Kansas City,MO,64148,Duplex,4,2.5,3165,1995,9180,166000.0,273000,20000.0,2000.0,10,Active,Legacy System
+P018,2685 Juniper Ct,Fort Worth,TX,76148,Townhouse,2,2.5,1723,1988,12666,159000.0,207000,29000.0,1620.0,2,New,County Records
+P019,5718 Elm Blvd,Fort Worth,TX,76191,Single Family,3,2,1322,1968,12280,428000.0,520000,70000.0,3670.0,63,Active,Partner Feed
+P020,7340 Birch Blvd,Fort Worth,TX,76164,Townhouse,4,2,1983,1960,4158,106000.0,141000,17000.0,1030.0,15,Active,Agent Listing
+P021,754 Mesquite Dr,Dallas,TX,75236,Single Family,5,2,3113,1973,5684,189000.0,360000,27000.0,3840.0,46,New,Legacy System
+P022,4166 Pine Ave,Houston,TX,77099,Single Family,3,1.5,1575,2007,10267,94000.0,152000,11000.0,1620.0,5,Pending,Agent Listing
+P023,1238 Ash Dr,Atlanta,GA,30354,Townhouse,5,2,2282,1994,10548,134000.0,256000,16000.0,1960.0,87,New,County Records
+P024,7250 Hickory Ct,Dallas,TX,75224,Duplex,2,2,1581,1988,13446,95000.0,159000,12000.0,1580.0,25,Active,Partner Feed
+P025,5244 Sycamore St,Kansas City,MO,64148,Townhouse,2,2.5,3055,1980,9067,218000.0,326000,39000.0,2490.0,86,Pending,County Records
+P026,2952 Hickory Ct,Kansas City,MO,64148,Duplex,4,2,3120,1971,12977,176000.0,238000,22000.0,2320.0,1,Active,County Records
+P027,2881 Sycamore St,Atlanta,GA,30346,Townhouse,3,2.5,2169,2014,9491,271000.0,366000,39000.0,3650.0,12,Active,County Records
+P028,7562 Magnolia Blvd,Atlanta,GA,30383,Single Family,5,1.5,1453,1958,10291,106000.0,163000,15000.0,1600.0,64,Pending,Agent Listing
+P029,923 Birch Ave,Houston,TX,77025,Duplex,4,3,872,1968,6184,194000.0,357000,42000.0,3070.0,60,New,County Records
+P030,4347 Ash Ave,Indianapolis,IN,46291,Single Family,4,3,2917,2009,12540,322000.0,420000,53000.0,3520.0,63,Active,County Records

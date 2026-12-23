@@ -1,0 +1,141 @@
+# The cleaning rules. Edit this file, save it, and restart the app.
+# Changes apply to files uploaded from then on. Keep the indentation as it is.
+
+# ---- Limits -----------------------------------------------------------------
+# A value outside these limits is treated as impossible: it is never used,
+# and the original stays in the raw row.
+limits:
+  list_price: {min: 10000, max: 5000000}
+  sqft: {min: 300, max: 10000}
+  beds: {min: 0, max: 20}
+  baths: {min: 0.5, max: 20}
+  year_built: {min: 1700, max: 2100}
+  lot_sqft: {min: 0, max: 50000000}
+  arv_estimate: {min: 1, max: 50000000}
+  repair_estimate: {min: 0, max: 50000000}
+  rent_estimate_monthly: {min: 1, max: 1000000}
+  days_listed: {min: 0, max: 10000}
+
+# ---- When to ask a person ---------------------------------------------------
+review:
+  # Ask when the highest price is more than this percent above the lowest.
+  price_gap_percent: 5
+  # Ask when the price is outside this many times the after-repair estimate.
+  price_to_arv: {min: 0.2, max: 3}
+  # How alike two street or city names must be to count as a near match (0 to 1).
+  similar_name: 0.8
+
+imports:
+  # Hold the whole file when more than this percent of its rows are rejected.
+  max_rejected_percent: 25
+  # How many dates must prove day-first or month-first before we trust the order.
+  min_date_evidence: 3
+
+# ---- Which source wins when usable values disagree --------------------------
+# First in the list wins. Sources inside [brackets] are equal: the newest import
+# wins, and if both came in the same import a person decides.
+# A source only wins if its value is usable. A blank never beats a real value.
+source_priority:
+  house_facts:
+    fields: [zip, property_type, beds, baths, sqft, year_built, lot_sqft]
+    order: [County Records, [Partner Feed, Agent Listing], Manual Entry, Legacy System]
+  listing_facts:
+    fields: [list_price, arv_estimate, repair_estimate, rent_estimate_monthly, days_listed, status]
+    order: [[Partner Feed, Agent Listing], Manual Entry, Legacy System, County Records]
+
+# ---- Spellings that are safe to fix without asking --------------------------
+known_cities:
+  GA: [Atlanta]
+  IN: [Indianapolis]
+  MO: [Kansas City]
+  TN: [Memphis]
+  TX: [Dallas, Fort Worth, Houston]
+
+# wrong spelling: right spelling
+city_aliases:
+  ft worth: Fort Worth
+  ft. worth: Fort Worth
+  kansas cty: Kansas City
+
+source_aliases:
+  county records: County Records
+  county: County Records
+  partner feed: Partner Feed
+  partner: Partner Feed
+  agent spreadsheet: Agent Listing
+  agent listing: Agent Listing
+  agent: Agent Listing
+  legacy: Legacy System
+  legacy system: Legacy System
+  manual entry: Manual Entry
+  manual: Manual Entry
+
+property_type_aliases:
+  single family: Single Family
+  single-family: Single Family
+  single family home: Single Family
+  sfr: Single Family
+  duplex: Duplex
+  townhouse: Townhouse
+  townhome: Townhouse
+
+status_aliases:
+  new: New
+  active: Active
+  pending: Pending
+
+street_suffixes:
+  street: St
+  st: St
+  avenue: Ave
+  ave: Ave
+  av: Ave
+  lane: Ln
+  ln: Ln
+  drive: Dr
+  dr: Dr
+  boulevard: Blvd
+  blvd: Blvd
+  court: Ct
+  ct: Ct
+  road: Rd
+  rd: Rd
+  place: Pl
+  pl: Pl
+  circle: Cir
+  cir: Cir
+  terrace: Ter
+  ter: Ter
+  parkway: Pkwy
+  pkwy: Pkwy
+  highway: Hwy
+  hwy: Hwy
+
+# Words people type when they mean "blank". Keep the quotes.
+blank_words: ["n/a", "na", "null", "none", "unknown", "tbd", "-", "--", "?"]
+
+# ---- Column names -----------------------------------------------------------
+# Capitals, spaces, dashes and underscores don't matter: "Zip-Code" = "zip code".
+required_columns: [address, city, state, zip, beds, baths, sqft, list_price, source]
+
+column_names:
+  record_id: [record id, row id, listing id]
+  address: [address, street address, property address, street]
+  unit: [unit, apt, apartment, suite, unit number]
+  city: [city, town, municipality]
+  state: [state, st, province]
+  zip: [zip, zip code, zipcode, postal code, postcode]
+  property_type: [property type, type, home type]
+  beds: [beds, bedrooms, bed, br, bdrms]
+  baths: [baths, bathrooms, bath, ba]
+  sqft: [sqft, sq ft, square feet, square footage, living area]
+  year_built: [year built, built, yr built]
+  lot_sqft: [lot sqft, lot size, lot sq ft]
+  list_price: [list price, price, asking price, listing price]
+  arv_estimate: [arv estimate, arv, after repair value]
+  repair_estimate: [repair estimate, repairs, repair cost]
+  rent_estimate_monthly: [rent estimate monthly, monthly rent, rent, rent estimate]
+  days_listed: [days listed, days on market, dom]
+  status: [status, listing status]
+  source: [source, data source, feed, origin]
+  listed_date: [listed date, list date, date listed, listing date]
